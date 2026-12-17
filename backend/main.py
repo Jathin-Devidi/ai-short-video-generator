@@ -16,6 +16,17 @@ from history import get_profile, list_videos, save_profile, save_video
 from storyboard import Scene, generate_storyboard
 
 app = FastAPI(title="AI Short-Video Generator")
+app.include_router(auth_router)
+logged_in = [Depends(current_user)]
+
+
+@app.middleware("http")
+async def protect_media(request: Request, call_next):
+    if request.method != "OPTIONS" and request.url.path.startswith("/media/") and not user_from_token(request.cookies.get("session")):
+        return JSONResponse({"detail": "Please log in"}, status_code=401)
+    return await call_next(request)
+
+
 cors_origins = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 if cors_origins:
     app.add_middleware(
@@ -25,15 +36,6 @@ if cors_origins:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-app.include_router(auth_router)
-logged_in = [Depends(current_user)]
-
-
-@app.middleware("http")
-async def protect_media(request: Request, call_next):
-    if request.url.path.startswith("/media/") and not user_from_token(request.cookies.get("session")):
-        return JSONResponse({"detail": "Please log in"}, status_code=401)
-    return await call_next(request)
 
 
 for folder, name in ((VISUAL_DIR, "visuals"), (OUTPUT_DIR, "outputs")):
