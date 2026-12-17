@@ -1,127 +1,182 @@
-# Multi-Agent Research & Execution Engine
+# Short Studio — AI Short-Video Generator
 
-An autonomous LangGraph workflow where four specialized Claude-powered agents
-collaborate to turn a topic into a cited, fact-checked executive brief —
-with a real self-critique loop that catches and rejects its own mistakes.
+Turn a topic into a narrated short video: AI writes the storyboard, creates the visuals and voiceover, and renders a downloadable MP4.
 
-```
-researcher -> analyst -> writer -> evaluator --pass--> finalize -> END
-                 ^                     |
-                 '------revise---------'
-                 (loops until it passes, or hits max_revisions)
-```
+## Tech stack
 
-## Why this loops back to the Analyst, not the Writer
+| Layer | Technology |
+|---|---|
+| Frontend | React (Vite), Tailwind CSS, React Router |
+| Backend | Python, FastAPI, Uvicorn |
+| Script and storyboard | Google Gemini API (`gemini-3.5-flash-lite`) |
+| Images | Pollinations.ai |
+| Voiceover | edge-tts |
+| Video assembly | MoviePy, FFmpeg, Pillow |
+| Database | MongoDB (history and profiles), SQLite (accounts and sessions) |
 
-When the Evaluator rejects a draft, the root cause is usually that the
-*synthesis* overreached — not that the Writer phrased something badly. So
-the revise edge goes to the Analyst with the Evaluator's itemized feedback
-attached, and the Writer re-drafts from the corrected analysis. This is the
-detail worth explaining if asked "how does the loop actually work" in an
-interview.
+## Features
 
-## The four agents
+- 3 to 5 scenes with a choice of five narrator voices
+- Editable narration and visual prompts with image previews
+- Progress indicators, video player and MP4 download
+- Sample gallery and video history
+- Register, log in and editable profile
 
-| Agent | Model | Job |
-|---|---|---|
-| Researcher | Haiku (cheap, high-volume) | Tavily search → structured, source-tagged snippets. No synthesis. |
-| Analyst | Sonnet | Cross-checks sources, flags single-source claims, extracts key points |
-| Writer | Sonnet | Formats the executive brief, every sentence carries a citation |
-| Evaluator | Sonnet | Two-layer check: (1) deterministic regex scan for fabricated citation ids, (2) LLM semantic check that citations actually support their claims |
+## Blueprint
 
-The Evaluator's two-layer design matters: layer 1 catches outright invented
-`(S9)`-style citations with zero chance of the model rationalizing a fake
-one as fine (see `agents/evaluator.py::_extract_cited_ids` — unit-testable
-with no API key). Layer 2 catches the harder case: a *real* citation that
-doesn't actually support the claim it's attached to.
-
-## Setup
-
-```bash
-pip install -r requirements.txt
-cp .env.example .env   # fill in ANTHROPIC_API_KEY and TAVILY_API_KEY
+```mermaid
+flowchart LR
+    UI[React studio] -->|/api| API[FastAPI]
+    API --> G[Gemini: storyboard]
+    API --> P[Pollinations: images]
+    API --> T[edge-tts: voiceover]
+    P --> C[MoviePy + FFmpeg]
+    T --> C
+    C --> MP4[MP4 file]
+    MP4 --> UI
+    API --> M[(MongoDB)]
+    API --> S[(SQLite)]
 ```
 
-Get a free Tavily key at https://tavily.com (1000 searches/month free tier).
+## Workflow
 
-## Running it
-
-**Quick CLI test** (no server needed):
-```bash
-python cli.py "State of solid-state battery commercialization in 2026"
+```mermaid
+flowchart TD
+    A[Log in] --> B[Enter topic, scene count and voice]
+    B --> C[Generate storyboard]
+    C --> D[Preview images]
+    D --> E[Edit narration or prompts]
+    E --> F[Generate voiceover and visuals]
+    F --> H[Render MP4 at 24 FPS]
+    H --> I[Watch, download and save to history]
 ```
 
-**Full stack** (backend + UI):
-```bash
-uvicorn main:app --reload          # terminal 1
-streamlit run app/streamlit_app.py # terminal 2
-```
-
-**Direct API call**:
-```bash
-curl -X POST http://localhost:8000/research \
-  -H "Content-Type: application/json" \
-  -d '{"topic": "Adoption of on-device LLMs in smartphones", "max_revisions": 2}'
-```
-
-## Measuring the resume-bullet claims for real
-
-Don't just assert "80% faster" and "verifiable citation accuracy" — measure
-them:
-
-```bash
-python eval.py
-```
-
-This runs a small held-out set of topics through the full pipeline and
-writes `eval_results.json` with: pass rate, average revision passes needed,
-number of phantom citations the deterministic layer actually caught, and
-wall-clock time per brief. Time yourself doing the same research manually
-for one or two of the eval topics and compare — that's your real "reduces
-report generation time by X%" number, not a guess.
-
-Edit `EVAL_TOPICS` in `eval.py` to use your own set. Keep it small (5–10
-topics) since each run costs real API calls.
+Each scene stays on screen for exactly as long as its narration. Scenes are resized to 1280x720, joined with fade transitions and exported as H.264/AAC.
 
 ## Project structure
 
 ```
-research-engine/
-├── agents/
-│   ├── state.py       # shared TypedDict state passed through the graph
-│   ├── llm.py          # Claude API wrapper, per-agent model selection
-│   ├── researcher.py    # Tavily search -> structured sources
-│   ├── analyst.py       # synthesis + cross-checking
-│   ├── writer.py        # executive brief drafting
-│   └── evaluator.py      # citation verification + pass/fail routing
-├── graph.py             # LangGraph wiring + the self-critique loop
-├── main.py              # FastAPI backend
-├── cli.py                # quick local test runner
-├── eval.py               # generates real metrics for your resume claims
-├── app/streamlit_app.py  # demo UI
-├── requirements.txt
-└── .env.example
+backend/
+  main.py          API routes and render jobs
+  storyboard.py    Gemini storyboard generator
+  assets.py        Voiceover and image generation
+  compiler.py      Video assembly
+  auth.py          Accounts and sessions
+  history.py       MongoDB history and profiles
+  requirements.txt
+  .env.example
+frontend/
+  public/samples/  Three sample videos
+  src/             React pages and components
 ```
 
-## Known scope cuts (mention these if asked — they show you understand tradeoffs)
+## Setup (Windows PowerShell)
 
-- **Synchronous backend**: a run blocks the HTTP request for 30–90s. A
-  production version would return a job id immediately and stream
-  node-by-node progress over a websocket.
-- **No caching**: identical topics re-run the full pipeline (and cost)
-  every time. Worth adding a cache keyed on topic + revision count.
-- **CORS wide open** (`allow_origins=["*"]`) — fine for a local demo, not
-  for anything deployed.
-- **Single revision loop shape**: only the Analyst→Writer→Evaluator segment
-  re-runs on rejection; the Researcher never re-searches even if the
-  Evaluator's real complaint is "the sources themselves are thin." A fuller
-  version could route back to the Researcher for topic-specific cases.
+### 1. Install the tools
 
-## Next steps if you want to extend it
+```powershell
+winget install Python.Python.3.12
+winget install OpenJS.NodeJS.LTS
+winget install Gyan.FFmpeg
+winget install Git.Git
+```
 
-- Swap the Streamlit UI for a React frontend (matches your existing stack)
-- Add streaming so the UI shows each agent's output as it completes, not
-  just the final result
-- Add a second Tavily call scoped to just the unsupported claims the
-  Evaluator flags, so a revision pass can pull in new sources instead of
-  only re-synthesizing the ones it already has
+Close and reopen the terminal, then check the installs:
+
+```powershell
+python --version
+node -v
+npm -v
+ffmpeg -version
+git --version
+```
+
+### 2. Clone the project
+
+Replace the placeholders with your GitHub username and repository name.
+
+```powershell
+git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
+cd YOUR_REPO
+```
+
+### 3. Get the keys
+
+- Gemini API key: https://aistudio.google.com
+- Pollinations API key: https://enter.pollinations.ai
+- MongoDB connection string: https://www.mongodb.com/atlas
+
+### 4. Set up the backend
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install --upgrade pip
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+copy .env.example .env
+notepad .env
+```
+
+Add your values and save:
+
+```
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+POLLINATIONS_API_KEY=your_key_here
+MONGODB_URI=your_connection_string
+```
+
+The packages in `requirements.txt` can also be installed directly:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]" google-genai requests edge-tts "moviepy>=2.0" Pillow python-dotenv pymongo
+```
+
+Start the backend:
+
+```powershell
+.\venv\Scripts\python.exe -m uvicorn main:app --reload
+```
+
+### 5. Set up the frontend (second terminal, from the project folder)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+`npm install` reads `package.json`. The main packages it installs can also be added by hand:
+
+```powershell
+npm install react react-dom react-router
+npm install tailwindcss @tailwindcss/vite
+```
+
+Open http://localhost:5173. API documentation is at http://127.0.0.1:8000/docs.
+
+## API
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Account access |
+| GET | `/api/auth/me` | Current user |
+| GET | `/api/voices` | Narrator voices |
+| POST | `/api/storyboard` | Generate scenes |
+| POST | `/api/preview` | Generate a scene image |
+| POST | `/api/render` | Start a render job |
+| GET | `/api/jobs/{job_id}` | Render progress |
+| GET | `/api/history` | Saved videos |
+| GET, POST | `/api/profile` | Profile details |
+
+## Changes from the assignment brief
+
+- `gemini-2.5-flash` is retired, so `gemini-3.5-flash-lite` is used.
+- Pollinations.ai now requires a free API key.
+
+## Limitations
+
+- Intended for local use, not production deployment.
+- Render job progress is lost if the server restarts.
+- Video files are stored on the local disk; MongoDB stores their details.
+- Free API usage is limited.
