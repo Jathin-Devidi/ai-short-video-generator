@@ -37,20 +37,24 @@ def restore_media(kind: str, filename: str, dest: Path) -> bool:
     return True
 
 
-def save_video(user_id: int, topic: str, voice: str, scenes: list[dict], video_url: str):
-    videos.insert_one({
+def save_video(user_id: int, topic: str, voice: str, scenes: list[dict], video_url: str, email: str = ""):
+    doc = {
         "user_id": user_id,
         "topic": topic,
         "voice": voice,
         "scenes": scenes,
         "video_url": video_url,
         "created_at": datetime.now(timezone.utc),
-    })
+    }
+    if email:
+        doc["email"] = email.lower()
+    videos.insert_one(doc)
 
 
-def list_videos(user_id: int) -> list[dict]:
+def list_videos(user_id: int, email: str = "") -> list[dict]:
+    query = {"$or": [{"user_id": user_id}, {"email": email.lower()}]} if email else {"user_id": user_id}
     items = []
-    for doc in videos.find({"user_id": user_id}).sort("created_at", DESCENDING).limit(30):
+    for doc in videos.find(query).sort("created_at", DESCENDING).limit(30):
         doc["id"] = str(doc.pop("_id"))
         created = doc.get("created_at")
         doc["created_at"] = (

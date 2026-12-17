@@ -116,7 +116,7 @@ def preview(body: PreviewRequest):
     return {"image_url": f"/media/visuals/{path.name}"}
 
 
-async def run_render(job_id: str, scenes: list[dict], voice: str, topic: str, user_id: int):
+async def run_render(job_id: str, scenes: list[dict], voice: str, topic: str, user_id: int, email: str = ""):
     job = jobs[job_id]
     try:
         results = []
@@ -139,7 +139,7 @@ async def run_render(job_id: str, scenes: list[dict], voice: str, topic: str, us
             await asyncio.to_thread(store_media, "outputs", path)
             for r in results:
                 await asyncio.to_thread(store_media, "visuals", Path(r["image_path"]))
-            await asyncio.to_thread(save_video, user_id, topic, voice, saved, video_url)
+            await asyncio.to_thread(save_video, user_id, topic, voice, saved, video_url, email)
         except Exception as error:
             print("History not saved:", error)
             warning = "Video is ready, but it could not be saved to history."
@@ -160,7 +160,7 @@ def render(body: RenderRequest, tasks: BackgroundTasks, user: dict = Depends(cur
     job_id = uuid.uuid4().hex
     jobs[job_id] = {"status": "assets", "message": "Starting", "owner": user["id"]}
     tasks.add_task(run_render, job_id, [s.model_dump() for s in body.scenes],
-                   body.voice, body.topic.strip(), user["id"])
+                   body.voice, body.topic.strip(), user["id"], user["email"])
     return {"job_id": job_id}
 
 
@@ -175,7 +175,7 @@ def job_status(job_id: str, user: dict = Depends(current_user)):
 @app.get("/api/history")
 def history(user: dict = Depends(current_user)):
     try:
-        return list_videos(user["id"])
+        return list_videos(user["id"], user["email"])
     except Exception as error:
         print("History unavailable:", error)
         raise HTTPException(503, "Could not load history. Check your MongoDB connection.")
