@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+google-genai
+requests
+edge-tts
+moviepy>=2.0
+imageio-ffmpeg
+Pillow
+python-dotenv
+pymongo[srv]
