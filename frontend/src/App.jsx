@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
-import { apiFetch } from './api'
+import { apiFetch, setAuthToken } from './api'
 import Dashboard from './Dashboard'
 import Landing from './Landing'
 import AuthForm from './AuthForm'
@@ -46,6 +46,7 @@ export default function App() {
     try {
       const res = await apiFetch('/api/auth/logout', { method: 'POST' })
       if (!res.ok) throw new Error()
+      setAuthToken(null)
       setUser(null)
     } catch {
       window.alert('Could not log out. Check that the backend is running.')

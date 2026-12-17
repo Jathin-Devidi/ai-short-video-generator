@@ -22,8 +22,10 @@ logged_in = [Depends(current_user)]
 
 @app.middleware("http")
 async def protect_media(request: Request, call_next):
-    if request.method != "OPTIONS" and request.url.path.startswith("/media/") and not user_from_token(request.cookies.get("session")):
-        return JSONResponse({"detail": "Please log in"}, status_code=401)
+    if request.method != "OPTIONS" and request.url.path.startswith("/media/"):
+        token = request.cookies.get("session") or request.query_params.get("token")
+        if not user_from_token(token):
+            return JSONResponse({"detail": "Please log in"}, status_code=401)
     return await call_next(request)
 
 

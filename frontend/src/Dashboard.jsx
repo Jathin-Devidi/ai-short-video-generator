@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { apiFetch, mediaUrl } from './api'
+import { apiFetch, mediaUrl, setAuthToken } from './api'
 
 const STEPS = ['Generating Script', 'Generating Visuals & Voiceover', 'Rendering MP4']
 const SAMPLES = [1, 2, 3].map((n) => `/samples/sample${n}.mp4`)
@@ -20,7 +20,11 @@ async function api(url, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (res.status === 401) window.location.assign('/login')
+  if (res.status === 401) {
+    setAuthToken(null)
+    window.location.assign('/login')
+    return new Promise(() => {})
+  }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = data?.detail

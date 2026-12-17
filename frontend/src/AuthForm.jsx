@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { apiFetch } from './api'
+import { apiFetch, setAuthToken } from './api'
 import Frames from './Frames'
 
 const input = 'mt-1 w-full border-b-2 border-cocoa/30 bg-transparent py-2 text-lg outline-none focus:border-flame'
@@ -25,7 +25,10 @@ export default function AuthForm({ mode, onAuth }) {
                 body: JSON.stringify({ email: email.trim(), password }),
             })
             const data = await res.json().catch(() => null)
-            if (res.ok && data) return onAuth(data)
+            if (res.ok && data) {
+                if (data.token) setAuthToken(data.token)
+                return onAuth(data)
+            }
             if (res.status === 422) setError('Enter a valid email and a password of 8+ characters.')
             else setError(data?.detail || 'The server is not responding. Check that the backend is running.')
         } catch {
