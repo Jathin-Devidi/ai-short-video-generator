@@ -4,6 +4,21 @@ Turn a topic into a narrated short video: AI writes the storyboard, creates the 
 
 ## Tech stack
 
+![React](https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-Styling-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router-Navigation-CA4245?style=flat-square&logo=reactrouter&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Uvicorn](https://img.shields.io/badge/Uvicorn-ASGI-499848?style=flat-square)
+![Google Gemini](https://img.shields.io/badge/Gemini_API-gemini--3.5--flash--lite-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Pollinations.ai](https://img.shields.io/badge/Pollinations.ai-Images-FF6B6B?style=flat-square)
+![edge-tts](https://img.shields.io/badge/edge--tts-Voiceover-4A90E2?style=flat-square)
+![MoviePy](https://img.shields.io/badge/MoviePy-Video_Assembly-FF9900?style=flat-square)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-H.264%2FAAC-007808?style=flat-square&logo=ffmpeg&logoColor=white)
+![Pillow](https://img.shields.io/badge/Pillow-Image_Processing-3776AB?style=flat-square)
+![MongoDB](https://img.shields.io/badge/MongoDB-History_%26_Profiles-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Accounts_%26_Sessions-003B57?style=flat-square&logo=sqlite&logoColor=white)
+
 | Layer | Technology |
 |---|---|
 | Frontend | React (Vite), Tailwind CSS, React Router |
