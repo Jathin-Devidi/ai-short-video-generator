@@ -113,11 +113,17 @@ const PHOTOS = [
 ]
 
 function Illustration({ latest }) {
+  const [useSample, setUseSample] = useState(false)
+  const src = !useSample && latest ? mediaUrl(latest) : '/samples/sample1.mp4'
+
   return (
     <figure className="space-y-4 text-center">
-      <video key={latest || 'sample'} src={latest || '/samples/sample1.mp4'}
+      <video key={src} src={src}
         autoPlay muted loop playsInline controls
-        onError={(e) => { e.currentTarget.hidden = true }}
+        onError={(e) => {
+          if (!useSample && latest) setUseSample(true)
+          else e.currentTarget.hidden = true
+        }}
         className="mx-auto aspect-video w-full max-w-2xl rounded-xl shadow-lg" />
       <div className="grid gap-4 sm:grid-cols-3">
         {PHOTOS.map(([name, alt]) => (
