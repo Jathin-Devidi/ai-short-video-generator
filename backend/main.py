@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from assets import VISUAL_DIR, VOICES, generate_assets, generate_image
 from auth import router as auth_router, current_user, user_from_token
 from compiler import OUTPUT_DIR, compile_video
-from history import get_profile, list_videos, save_profile, save_video
+from history import get_profile, list_videos, restore_media, save_profile, save_video, store_media
 from storyboard import Scene, generate_storyboard
 
 app = FastAPI(title="AI Short-Video Generator")
@@ -40,9 +40,27 @@ if cors_origins:
     )
 
 
-for folder, name in ((VISUAL_DIR, "visuals"), (OUTPUT_DIR, "outputs")):
+MEDIA_DIRS = {"visuals": VISUAL_DIR, "outputs": OUTPUT_DIR}
+for folder in MEDIA_DIRS.values():
     folder.mkdir(parents=True, exist_ok=True)
-    app.mount(f"/media/{name}", StaticFiles(directory=folder), name=name)
+
+
+@app.get("/media/{kind}/{filename}")
+def serve_media(kind: str, filename: str):
+    folder = MEDIA_DIRS.get(kind)
+    if not folder or Path(filename).name != filename:
+        raise HTTPException(404, "Not found")
+    path = folder / filename
+    if not path.is_file():
+        try:
+            if not restore_media(kind, filename, path):
+                raise HTTPException(404, "Not found")
+        except HTTPException:
+            raise
+        except Exception as error:
+            print("Media restore failed:", error)
+            raise HTTPException(404, "Not found")
+    return FileResponse(path)
 
 jobs: dict[str, dict] = {}  # cleared when the server restarts
 MAX_JOBS = 100
@@ -91,6 +109,10 @@ def preview(body: PreviewRequest):
         path = generate_image(body.visual_prompt)
     except Exception as error:
         raise HTTPException(502, str(error))
+    try:
+        store_media("visuals", path)
+    except Exception as error:
+        print("Visual backup failed:", error)
     return {"image_url": f"/media/visuals/{path.name}"}
 
 
@@ -114,6 +136,9 @@ async def run_render(job_id: str, scenes: list[dict], voice: str, topic: str, us
         } for r in results]
         warning = ""
         try:
+            await asyncio.to_thread(store_media, "outputs", path)
+            for r in results:
+                await asyncio.to_thread(store_media, "visuals", Path(r["image_path"]))
             await asyncio.to_thread(save_video, user_id, topic, voice, saved, video_url)
         except Exception as error:
             print("History not saved:", error)
