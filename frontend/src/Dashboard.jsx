@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
+import { apiFetch, mediaUrl } from './api'
 
 const STEPS = ['Generating Script', 'Generating Visuals & Voiceover', 'Rendering MP4']
 const SAMPLES = [1, 2, 3].map((n) => `/samples/sample${n}.mp4`)
@@ -14,7 +15,7 @@ function Spinner() {
 }
 
 async function api(url, body) {
-  const res = await fetch(url, body && {
+  const res = await apiFetch(url, body && {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -301,7 +302,7 @@ export default function Dashboard({ user }) {
               </div>
               <div className="space-y-2">
                 {s.image
-                  ? <img src={s.image} alt={`Scene ${s.scene_number}`}
+                  ? <img src={mediaUrl(s.image)} alt={`Scene ${s.scene_number}`}
                     className={`aspect-video w-full rounded-lg object-cover ${s.stale ? 'opacity-40' : ''}`} />
                   : <div className="flex aspect-video items-center justify-center rounded-lg bg-apricot/40">
                     {s.loading ? <span className="flex items-center gap-3"><Spinner /> Creating image...</span> : 'No preview'}
@@ -327,8 +328,8 @@ export default function Dashboard({ user }) {
           {video && (
             <section ref={result} className="space-y-3">
               <h2 className={heading}>Your video is ready</h2>
-              <video src={video} poster={scenes[0]?.image} controls className="w-full rounded-lg" />
-              <a href={video} download className={`${button} inline-block`}>Download MP4</a>
+              <video src={mediaUrl(video)} poster={mediaUrl(scenes[0]?.image)} controls className="w-full rounded-lg" />
+              <a href={mediaUrl(video)} download className={`${button} inline-block`}>Download MP4</a>
             </section>
           )}
 
@@ -344,13 +345,13 @@ export default function Dashboard({ user }) {
             <div className="grid gap-5 sm:grid-cols-2">
               {history.map((item) => (
                 <div key={item.id} className="space-y-1">
-                  <video src={item.video_url} poster={item.scenes[0]?.image} controls preload="none"
+                  <video src={mediaUrl(item.video_url)} poster={mediaUrl(item.scenes[0]?.image)} controls preload="none"
                     className="aspect-video w-full rounded-lg object-cover" />
                   <p className="font-semibold">{item.topic || 'Untitled video'}</p>
                   <p className="text-sm">{new Date(item.created_at).toLocaleString()}</p>
                   <button className="mr-4 font-semibold text-ember underline disabled:opacity-40"
                     disabled={working} onClick={() => reuse(item)}>Edit again</button>
-                  <a href={item.video_url} download className="font-semibold text-ember underline">Download</a>
+                  <a href={mediaUrl(item.video_url)} download className="font-semibold text-ember underline">Download</a>
                 </div>
               ))}
             </div>
@@ -364,7 +365,7 @@ export default function Dashboard({ user }) {
             <div className="grid gap-5 sm:grid-cols-3">
               {history.map((item) => (
                 <figure key={item.id} className="space-y-1">
-                  <video src={item.video_url} poster={item.scenes[0]?.image} controls preload="none"
+                  <video src={mediaUrl(item.video_url)} poster={mediaUrl(item.scenes[0]?.image)} controls preload="none"
                     className="aspect-video w-full rounded-lg object-cover" />
                   <figcaption className="font-semibold">{item.topic || 'Untitled video'}</figcaption>
                 </figure>

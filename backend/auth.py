@@ -12,7 +12,9 @@ from pydantic import BaseModel, Field
 
 DB = Path(os.getenv("AUTH_DB_PATH", str(Path(__file__).parent / "app.db")))
 SESSION_SECONDS = 7 * 24 * 3600
-COOKIE_SECURE = bool(os.getenv("RENDER")) or os.getenv("COOKIE_SECURE", "").lower() in ("1", "true", "yes")
+CROSS_SITE = bool(os.getenv("CORS_ORIGINS", "").strip())
+COOKIE_SECURE = CROSS_SITE or bool(os.getenv("RENDER")) or os.getenv("COOKIE_SECURE", "").lower() in ("1", "true", "yes")
+COOKIE_SAMESITE = "none" if CROSS_SITE else "lax"
 router = APIRouter(prefix="/api/auth")
 
 
@@ -52,7 +54,7 @@ def start_session(response: Response, user_id: int):
         con.execute("INSERT INTO sessions VALUES (?, ?, ?)",
                     (digest(token), user_id, time.time() + SESSION_SECONDS))
     response.set_cookie("session", token, max_age=SESSION_SECONDS,
-                        httponly=True, samesite="lax", secure=COOKIE_SECURE)
+                        httponly=True, samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE)
 
 
 def user_from_token(token: str | None):
@@ -104,7 +106,7 @@ def logout(response: Response, session: str | None = Cookie(None)):
     if session:
         with db() as con:
             con.execute("DELETE FROM sessions WHERE token = ?", (digest(session),))
-    response.delete_cookie("session", httponly=True, samesite="lax", secure=COOKIE_SECURE)
+    response.delete_cookie("session", httponly=True, samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE)
     return {"ok": True}
 
 

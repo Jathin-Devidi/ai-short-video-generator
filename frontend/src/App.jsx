@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { apiFetch } from './api'
 import Dashboard from './Dashboard'
 import Landing from './Landing'
 import AuthForm from './AuthForm'
@@ -35,7 +36,7 @@ export default function App() {
   const [user, setUser] = useState(undefined) // undefined = still checking
 
   useEffect(() => {
-    fetch('/api/auth/me')
+    apiFetch('/api/auth/me')
       .then((res) => (res.ok ? res.json() : null))
       .then(setUser)
       .catch(() => setUser(null))
@@ -43,7 +44,7 @@ export default function App() {
 
   async function logout() {
     try {
-      const res = await fetch('/api/auth/logout', { method: 'POST' })
+      const res = await apiFetch('/api/auth/logout', { method: 'POST' })
       if (!res.ok) throw new Error()
       setUser(null)
     } catch {

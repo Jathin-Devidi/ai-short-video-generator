@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { apiFetch } from './api'
 import Frames from './Frames'
 
 const input = 'mt-1 w-full border-b-2 border-cocoa/30 bg-transparent py-2 text-lg outline-none focus:border-flame'
@@ -18,7 +19,7 @@ export default function AuthForm({ mode, onAuth }) {
 
         setBusy(true)
         try {
-            const res = await fetch(`/api/auth/${mode}`, {
+            const res = await apiFetch(`/api/auth/${mode}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: email.trim(), password }),
