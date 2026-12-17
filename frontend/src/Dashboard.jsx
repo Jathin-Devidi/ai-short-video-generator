@@ -211,19 +211,29 @@ export default function Dashboard({ user }) {
     setVideo('')
     setStep(1)
     const { job_id } = await api('/api/render', { scenes, voice, topic })
+    let failures = 0
     while (true) {
-      const job = await api(`/api/jobs/${job_id}`)
-      setMessage(job.message)
-      if (job.status === 'error') throw new Error(job.message)
-      if (job.status === 'rendering') setStep(2)
-      if (job.status === 'done') {
-        setStep(3)
-        setVideo(job.video_url)
-        if (job.warning) setError(job.warning)
-        await loadHistory()
-        return
+      try {
+        const job = await api(`/api/jobs/${job_id}`)
+        failures = 0
+        setMessage(job.message)
+        if (job.status === 'error') throw new Error(job.message)
+        if (job.status === 'rendering') setStep(2)
+        if (job.status === 'done') {
+          setStep(3)
+          setVideo(job.video_url)
+          if (job.warning) setError(job.warning)
+          await loadHistory()
+          return
+        }
+      } catch (e) {
+        failures += 1
+        // Do not retry permanent job/client errors (4xx or explicit job errors)
+        if (failures >= 5 || (e.message && !e.message.includes('fetch') && !e.message.includes('(5'))) {
+          throw e
+        }
       }
-      await new Promise((r) => setTimeout(r, 2000))
+      await new Promise((r) => setTimeout(r, 2500))
     }
   })
 

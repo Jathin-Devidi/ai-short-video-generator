@@ -42,6 +42,9 @@ def compile_video(scenes: list[dict]) -> Path:
             fps=24,
             codec="libx264",
             audio_codec="aac",
+            preset="ultrafast",
+            threads=2,
+            logger=None,
             temp_audiofile_path=str(OUTPUT_DIR),
             ffmpeg_params=["-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         )
