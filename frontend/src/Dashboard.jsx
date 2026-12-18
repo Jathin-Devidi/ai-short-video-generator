@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { apiFetch, mediaUrl, setAuthToken } from './api'
 
 const STEPS = ['Generating Script', 'Generating Visuals & Voiceover', 'Rendering MP4']
 const SAMPLES = [1, 2, 3].map((n) => `/samples/sample${n}.mp4`)
@@ -15,16 +14,12 @@ function Spinner() {
 }
 
 async function api(url, body) {
-  const res = await apiFetch(url, body && {
+  const res = await fetch(url, body && {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (res.status === 401) {
-    setAuthToken(null)
-    window.location.assign('/login')
-    return new Promise(() => {})
-  }
+  if (res.status === 401) window.location.assign('/login')
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = data?.detail
@@ -117,17 +112,11 @@ const PHOTOS = [
 ]
 
 function Illustration({ latest }) {
-  const [useSample, setUseSample] = useState(false)
-  const src = !useSample && latest ? mediaUrl(latest) : '/samples/sample1.mp4'
-
   return (
     <figure className="space-y-4 text-center">
-      <video key={src} src={src}
+      <video key={latest || 'sample'} src={latest || '/samples/sample1.mp4'}
         autoPlay muted loop playsInline controls
-        onError={(e) => {
-          if (!useSample && latest) setUseSample(true)
-          else e.currentTarget.hidden = true
-        }}
+        onError={(e) => { e.currentTarget.hidden = true }}
         className="mx-auto aspect-video w-full max-w-2xl rounded-xl shadow-lg" />
       <div className="grid gap-4 sm:grid-cols-3">
         {PHOTOS.map(([name, alt]) => (
@@ -211,29 +200,19 @@ export default function Dashboard({ user }) {
     setVideo('')
     setStep(1)
     const { job_id } = await api('/api/render', { scenes, voice, topic })
-    let failures = 0
     while (true) {
-      try {
-        const job = await api(`/api/jobs/${job_id}`)
-        failures = 0
-        setMessage(job.message)
-        if (job.status === 'error') throw new Error(job.message)
-        if (job.status === 'rendering') setStep(2)
-        if (job.status === 'done') {
-          setStep(3)
-          setVideo(job.video_url)
-          if (job.warning) setError(job.warning)
-          await loadHistory()
-          return
-        }
-      } catch (e) {
-        failures += 1
-        // Do not retry permanent job/client errors (4xx or explicit job errors)
-        if (failures >= 5 || (e.message && !e.message.includes('fetch') && !e.message.includes('(5'))) {
-          throw e
-        }
+      const job = await api(`/api/jobs/${job_id}`)
+      setMessage(job.message)
+      if (job.status === 'error') throw new Error(job.message)
+      if (job.status === 'rendering') setStep(2)
+      if (job.status === 'done') {
+        setStep(3)
+        setVideo(job.video_url)
+        if (job.warning) setError(job.warning)
+        await loadHistory()
+        return
       }
-      await new Promise((r) => setTimeout(r, 2500))
+      await new Promise((r) => setTimeout(r, 2000))
     }
   })
 
@@ -322,7 +301,7 @@ export default function Dashboard({ user }) {
               </div>
               <div className="space-y-2">
                 {s.image
-                  ? <img src={mediaUrl(s.image)} alt={`Scene ${s.scene_number}`}
+                  ? <img src={s.image} alt={`Scene ${s.scene_number}`}
                     className={`aspect-video w-full rounded-lg object-cover ${s.stale ? 'opacity-40' : ''}`} />
                   : <div className="flex aspect-video items-center justify-center rounded-lg bg-apricot/40">
                     {s.loading ? <span className="flex items-center gap-3"><Spinner /> Creating image...</span> : 'No preview'}
@@ -348,8 +327,8 @@ export default function Dashboard({ user }) {
           {video && (
             <section ref={result} className="space-y-3">
               <h2 className={heading}>Your video is ready</h2>
-              <video src={mediaUrl(video)} poster={mediaUrl(scenes[0]?.image)} controls className="w-full rounded-lg" />
-              <a href={mediaUrl(video)} download className={`${button} inline-block`}>Download MP4</a>
+              <video src={video} poster={scenes[0]?.image} controls className="w-full rounded-lg" />
+              <a href={video} download className={`${button} inline-block`}>Download MP4</a>
             </section>
           )}
 
@@ -365,13 +344,13 @@ export default function Dashboard({ user }) {
             <div className="grid gap-5 sm:grid-cols-2">
               {history.map((item) => (
                 <div key={item.id} className="space-y-1">
-                  <video src={mediaUrl(item.video_url)} poster={mediaUrl(item.scenes[0]?.image)} controls preload="none"
+                  <video src={item.video_url} poster={item.scenes[0]?.image} controls preload="none"
                     className="aspect-video w-full rounded-lg object-cover" />
                   <p className="font-semibold">{item.topic || 'Untitled video'}</p>
                   <p className="text-sm">{new Date(item.created_at).toLocaleString()}</p>
                   <button className="mr-4 font-semibold text-ember underline disabled:opacity-40"
                     disabled={working} onClick={() => reuse(item)}>Edit again</button>
-                  <a href={mediaUrl(item.video_url)} download className="font-semibold text-ember underline">Download</a>
+                  <a href={item.video_url} download className="font-semibold text-ember underline">Download</a>
                 </div>
               ))}
             </div>
@@ -385,7 +364,7 @@ export default function Dashboard({ user }) {
             <div className="grid gap-5 sm:grid-cols-3">
               {history.map((item) => (
                 <figure key={item.id} className="space-y-1">
-                  <video src={mediaUrl(item.video_url)} poster={mediaUrl(item.scenes[0]?.image)} controls preload="none"
+                  <video src={item.video_url} poster={item.scenes[0]?.image} controls preload="none"
                     className="aspect-video w-full rounded-lg object-cover" />
                   <figcaption className="font-semibold">{item.topic || 'Untitled video'}</figcaption>
                 </figure>
